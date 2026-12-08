@@ -23,11 +23,11 @@ if (startIdx === -1 || endIdx === -1) {
   process.exit(1);
 }
 
-const escaped = distContent.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
+const safeForScriptTag = distContent.replace(/<\/script>/gi, '<\\/script>');
 
 const replacement =
   startMarker +
-  `\n<script id="ifa-dist-code" type="text/plain">${distContent}</script>\n` +
+  `\n<script id="ifa-dist-code" type="text/plain">${safeForScriptTag}</script>\n` +
   `<script>` +
   `window.__IFA_DIST__=document.getElementById('ifa-dist-code').textContent;` +
   `</script>\n` +

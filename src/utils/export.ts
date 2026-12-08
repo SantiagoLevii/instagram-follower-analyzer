@@ -6,18 +6,35 @@ function download(content: string, filename: string, mime: string): void {
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 0);
+}
+
+function csvEscape(value: string | number | boolean): string {
+  const s = String(value);
+  if (/[",\r\n]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
 }
 
 export function exportCSV(users: IGUser[], filename = 'users.csv'): void {
   const header = 'username,full_name,verified\n';
-  const rows = users.map(u => `${u.username},${JSON.stringify(u.full_name)},${u.is_verified}`).join('\n');
+  const rows = users
+    .map(u => `${csvEscape(u.username)},${csvEscape(u.full_name)},${csvEscape(u.is_verified)}`)
+    .join('\n');
   download(header + rows, filename, 'text/csv');
 }
 
 export function exportTXT(users: IGUser[], filename = 'users.txt'): void {
-  const lines = users.map(u => `@${u.username}${u.full_name ? ` (${u.full_name})` : ''}`).join('\n');
+  const lines = users
+    .map(u => `@${u.username}${u.full_name ? ` (${u.full_name})` : ''}`)
+    .join('\n');
   download(lines, filename, 'text/plain');
 }
 
@@ -33,23 +50,60 @@ export function exportWhitelist(usernames: string[]): void {
   exportJSON(usernames, `ifa-whitelist-${new Date().toISOString().slice(0, 10)}.json`);
 }
 
-export function importJSON<T>(onLoad: (data: T) => void): void {
+export interface ImportOptions<T> {
+  validate: (raw: unknown) => T | null;
+  onLoad: (data: T) => void;
+  onError: (message: string) => void;
+}
+
+export function importJSON<T>({ validate, onLoad, onError }: ImportOptions<T>): void {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = '.json';
+  input.accept = '.json,application/json';
   input.onchange = () => {
     const file = input.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = e => {
       try {
-        const data = JSON.parse(e.target?.result as string) as T;
-        onLoad(data);
+        const raw = JSON.parse(e.target?.result as string);
+        const validated = validate(raw);
+        if (validated === null) {
+          onError('File does not match the expected format.');
+          return;
+        }
+        onLoad(validated);
       } catch {
-        alert('Invalid JSON file');
+        onError('Invalid JSON file.');
       }
     };
+    reader.onerror = () => onError('Could not read file.');
     reader.readAsText(file);
   };
   input.click();
+}
+
+export function validateSnapshotArray(raw: unknown): Snapshot[] | null {
+  if (!Array.isArray(raw)) return null;
+  const isStringArray = (v: unknown): v is string[] =>
+    Array.isArray(v) && v.every(x => typeof x === 'string');
+  const isSnapshot = (v: unknown): v is Snapshot => {
+    if (!v || typeof v !== 'object') return false;
+    const s = v as Record<string, unknown>;
+    return (
+      typeof s.id === 'string' &&
+      typeof s.name === 'string' &&
+      typeof s.date === 'string' &&
+      isStringArray(s.followers) &&
+      isStringArray(s.following) &&
+      typeof s.followerCount === 'number' &&
+      typeof s.followingCount === 'number'
+    );
+  };
+  return raw.every(isSnapshot) ? (raw as Snapshot[]) : null;
+}
+
+export function validateUsernameArray(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  return raw.every(x => typeof x === 'string') ? (raw as string[]) : null;
 }

@@ -12,7 +12,9 @@ export function storageGet<T>(key: string, fallback: T): T {
 export function storageSet<T>(key: string, value: T): void {
   try {
     localStorage.setItem(P + key, JSON.stringify(value));
-  } catch {}
+  } catch {
+    // Quota exceeded or storage disabled: silently drop.
+  }
 }
 
 export function storageRemove(key: string): void {
