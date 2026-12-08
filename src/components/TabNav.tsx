@@ -1,8 +1,8 @@
 import type { TabId } from '../types';
 
 const TABS: { id: TabId; label: string }[] = [
-  { id: 'not-following-back', label: 'Not Following' },
-  { id: 'not-followed-back', label: 'Not Followed' },
+  { id: 'not-following-back', label: 'Not back' },
+  { id: 'not-followed-back', label: 'Follow back' },
   { id: 'mutuals', label: 'Mutuals' },
   { id: 'followers', label: 'Followers' },
   { id: 'following', label: 'Following' },

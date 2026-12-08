@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from 'preact/hooks';
+import { useState, useCallback, useEffect } from 'preact/hooks';
 import { Overlay } from './Overlay';
 import { ScanButton } from './ScanButton';
 import { Dashboard } from './Dashboard';
@@ -9,29 +9,30 @@ import { Settings } from './Settings';
 import { Toast } from './Toast';
 import { StatusBar } from './StatusBar';
 import { ConfirmDialog } from './ConfirmDialog';
-import { useInstagramAPI } from '../hooks/useInstagramAPI';
+import { ErrorBoundary } from './ErrorBoundary';
 import { useSnapshots } from '../hooks/useSnapshots';
 import { useWhitelist } from '../hooks/useWhitelist';
+import { useScanFlow } from '../hooks/useScanFlow';
+import { useDebouncedEffect } from '../hooks/useDebouncedEffect';
 import { storageGet, storageSet, storageClear } from '../utils/storage';
-import { getUserId } from '../api/instagram';
 import { DEFAULT_SETTINGS as DEFAULTS } from '../types';
-import type { IGUser, TabId, Settings as SettingsType, ToastItem, ConfirmOptions, Snapshot } from '../types';
-
-interface ScanData {
-  followers: IGUser[];
-  following: IGUser[];
-  scannedAt: string;
-}
+import type {
+  Settings as SettingsType,
+  ToastItem,
+  ToastType,
+  ConfirmOptions,
+  TabId,
+} from '../types';
 
 type NavView = 'home' | 'snapshots' | 'settings';
 
+const SETTINGS_PERSIST_DELAY_MS = 300;
+const MAX_TOASTS = 10;
 let toastCounter = 0;
 
 export function App() {
   const [minimized, setMinimized] = useState(false);
   const [navView, setNavView] = useState<NavView>('home');
-  const [activeTab, setActiveTab] = useState<TabId>('not-following-back');
-  const [scanData, setScanData] = useState<ScanData | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirm, setConfirm] = useState<ConfirmOptions | null>(null);
   const [visible, setVisible] = useState(true);
@@ -39,172 +40,103 @@ export function App() {
     storageGet<SettingsType>('settings', DEFAULTS)
   );
 
-  const { whitelist, toggle: toggleWhitelist, importList: importWhitelist, clear: clearWhitelist } = useWhitelist();
-  const { snapshots, save: saveSnapshot, remove: removeSnapshot, rename: renameSnapshot, importSnapshots } = useSnapshots();
+  const {
+    whitelist,
+    toggle: toggleWhitelist,
+    importList: importWhitelist,
+    clear: clearWhitelist,
+  } = useWhitelist();
+
+  const {
+    snapshots,
+    save: saveSnapshot,
+    remove: removeSnapshot,
+    rename: renameSnapshot,
+    importSnapshots,
+  } = useSnapshots();
 
   useEffect(() => {
     const root = document.getElementById('ifa-root');
-    if (root) root.className = settings.theme === 'light' ? 'ifa-light' : '';
+    if (root) root.className = settings.theme === 'dark' ? 'ifa-dark' : 'ifa-light';
   }, [settings.theme]);
 
-  const addToast = useCallback((message: string, type: ToastItem['type'] = 'info', duration = 4000): string => {
-    const id = `t${++toastCounter}`;
-    setToasts(prev => [...prev.slice(-9), { id, message, type }]);
-    if (duration > 0) {
-      setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), duration);
-    }
-    return id;
-  }, []);
+  useDebouncedEffect(
+    () => {
+      storageSet('settings', settings);
+    },
+    [settings],
+    SETTINGS_PERSIST_DELAY_MS
+  );
+
+  const addToast = useCallback(
+    (message: string, type: ToastType = 'info', duration = 4000): string => {
+      const id = `t${++toastCounter}`;
+      setToasts(prev => {
+        const kept = prev.length >= MAX_TOASTS ? prev.slice(-(MAX_TOASTS - 1)) : prev;
+        return [...kept, { id, message, type }];
+      });
+      if (duration > 0) {
+        setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), duration);
+      }
+      return id;
+    },
+    []
+  );
 
   const removeToast = useCallback((id: string) => {
     setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
-  const { scanning, progress, unfollowProgress, followProgress, startScan, cancelScan, runUnfollow, runFollow } = useInstagramAPI(
+  const requestConfirm = useCallback((opts: ConfirmOptions) => setConfirm(opts), []);
+
+  const {
+    scanData,
+    computed,
+    activeTab,
+    setActiveTab,
+    tabCounts,
+    tabUsers,
+    handleScan,
+    handleResumeScan,
+    handleSaveSnapshot,
+    handleRescan,
+    handleTabSelect,
+    handleFollowSelected,
+    handleUnfollowSelected,
+    resetScan,
+    api,
+  } = useScanFlow({
     settings,
-    addToast
-  );
-
-  const computed = useMemo(() => {
-    if (!scanData) return null;
-    const followerSet = new Set(scanData.followers.map(u => u.username));
-    const followingSet = new Set(scanData.following.map(u => u.username));
-    return {
-      followerSet,
-      followingSet,
-      notFollowingBack: scanData.following.filter(u => !followerSet.has(u.username)),
-      notFollowedBack: scanData.followers.filter(u => !followingSet.has(u.username)),
-      mutuals: scanData.following.filter(u => followerSet.has(u.username)),
-    };
-  }, [scanData]);
-
-  const tabCounts = useMemo(() => ({
-    'not-following-back': computed?.notFollowingBack.length ?? 0,
-    'not-followed-back': computed?.notFollowedBack.length ?? 0,
-    mutuals: computed?.mutuals.length ?? 0,
-    followers: scanData?.followers.length ?? 0,
-    following: scanData?.following.length ?? 0,
-  }), [computed, scanData]);
-
-  const tabUsers = useMemo((): IGUser[] => {
-    if (!scanData || !computed) return [];
-    switch (activeTab) {
-      case 'not-following-back': return computed.notFollowingBack;
-      case 'not-followed-back': return computed.notFollowedBack;
-      case 'mutuals': return computed.mutuals;
-      case 'followers': return scanData.followers;
-      case 'following': return scanData.following;
-    }
-  }, [activeTab, scanData, computed]);
-
-  useEffect(() => {
-    storageSet('settings', settings);
-  }, [settings]);
-
-  const handleScan = useCallback(async () => {
-    if (!getUserId()) {
-      addToast('Not logged in. Log into Instagram and re-run the script.', 'error', 6000);
-      return;
-    }
-    const result = await startScan();
-    if (result) {
-      setScanData(result);
-      if (settings.autoSaveSnapshot) {
-        const snap: Snapshot = {
-          id: `s${Date.now()}`,
-          name: `Auto - ${new Date().toLocaleDateString()}`,
-          date: result.scannedAt,
-          followers: result.followers.map(u => u.username),
-          following: result.following.map(u => u.username),
-          followerCount: result.followers.length,
-          followingCount: result.following.length,
-        };
-        saveSnapshot(snap);
-        addToast('Snapshot saved automatically', 'success', 3000);
-      }
-    }
-  }, [startScan, settings.autoSaveSnapshot, addToast, saveSnapshot]);
-
-  const handleSaveSnapshot = useCallback(() => {
-    if (!scanData) return;
-    const snap: Snapshot = {
-      id: `s${Date.now()}`,
-      name: `${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}`,
-      date: scanData.scannedAt,
-      followers: scanData.followers.map(u => u.username),
-      following: scanData.following.map(u => u.username),
-      followerCount: scanData.followers.length,
-      followingCount: scanData.following.length,
-    };
-    saveSnapshot(snap);
-    addToast('Snapshot saved', 'success', 3000);
-  }, [scanData, saveSnapshot, addToast]);
-
-  const handleRescan = useCallback(() => {
-    setScanData(null);
-    handleScan();
-  }, [handleScan]);
-
-  const handleTabSelect = useCallback((tab: TabId) => {
-    setActiveTab(tab);
-    setNavView('home');
-  }, []);
-
-  const handleFollowSelected = useCallback((targets: IGUser[]) => {
-    const n = targets.length;
-    const estSecs = (n - 1) * 10 + Math.floor(n / 10) * 120;
-    const estMins = Math.ceil(estSecs / 60);
-
-    setConfirm({
-      message: `You are about to follow ${n} user${n !== 1 ? 's' : ''}. Are you sure?`,
-      detail: n > 5
-        ? `This will take approximately ${estMins} minute${estMins !== 1 ? 's' : ''} due to anti-ban cooldowns.`
-        : undefined,
-      onConfirm: () => {
-        runFollow(targets, followed => {
-          setScanData(prev =>
-            prev ? { ...prev, following: [...prev.following, ...followed] } : prev
-          );
-        });
-      },
-    });
-  }, [runFollow]);
-
-  const handleUnfollowSelected = useCallback((targets: IGUser[]) => {
-    const n = targets.length;
-    const estSecs = (n - 1) * (settings.unfollowDelay / 1000) + Math.floor(n / 10) * settings.unfollowCooldown;
-    const estMins = Math.ceil(estSecs / 60);
-
-    setConfirm({
-      message: `You are about to unfollow ${n} user${n !== 1 ? 's' : ''}. Are you sure?`,
-      detail: n > 5
-        ? `This will take approximately ${estMins} minute${estMins !== 1 ? 's' : ''} due to anti-ban cooldowns.`
-        : undefined,
-      onConfirm: () => {
-        runUnfollow(targets, unfollowed => {
-          setScanData(prev =>
-            prev ? { ...prev, following: prev.following.filter(u => !unfollowed.includes(u.pk)) } : prev
-          );
-        });
-      },
-    });
-  }, [settings.unfollowDelay, settings.unfollowCooldown, runUnfollow]);
+    addToast,
+    requestConfirm,
+    saveSnapshot,
+    autoSaveSnapshot: settings.autoSaveSnapshot,
+  });
 
   const handleUpdateSettings = useCallback((patch: Partial<SettingsType>) => {
     setSettings(prev => ({ ...prev, ...patch }));
   }, []);
 
   const handleClearData = useCallback(() => {
-    setConfirm({
+    requestConfirm({
       message: 'Clear all data? This removes snapshots, whitelist, and settings from localStorage.',
+      variant: 'danger',
       onConfirm: () => {
         storageClear();
         setSettings(DEFAULTS);
-        setScanData(null);
+        resetScan();
         addToast('All data cleared', 'info', 3000);
       },
     });
-  }, [addToast]);
+  }, [requestConfirm, addToast, resetScan]);
+
+  const onTabSelect = useCallback(
+    (tab: TabId) => {
+      handleTabSelect(tab);
+      setNavView('home');
+    },
+    [handleTabSelect]
+  );
 
   if (!visible) return null;
 
@@ -218,6 +150,7 @@ export function App() {
           onClearData={handleClearData}
           onImportWhitelist={importWhitelist}
           onClearWhitelist={clearWhitelist}
+          onImportError={msg => addToast(msg, 'error', 4000)}
         />
       );
     }
@@ -228,10 +161,18 @@ export function App() {
           snapshots={snapshots}
           currentFollowers={scanData?.followers}
           currentFollowing={scanData?.following}
-          onSave={saveSnapshot}
           onDelete={removeSnapshot}
           onRename={renameSnapshot}
           onImport={importSnapshots}
+          onImportError={msg => addToast(msg, 'error', 4000)}
+          onRequestDeleteConfirm={(snap, confirmDelete) =>
+            requestConfirm({
+              message: `Delete snapshot "${snap.name}"?`,
+              detail: 'This cannot be undone.',
+              variant: 'danger',
+              onConfirm: confirmDelete,
+            })
+          }
         />
       );
     }
@@ -239,10 +180,12 @@ export function App() {
     if (!scanData) {
       return (
         <ScanButton
-          scanning={scanning}
-          progress={progress}
+          scanning={api.scanning}
+          progress={api.progress}
+          canResume={api.canResume}
           onScan={handleScan}
-          onCancel={cancelScan}
+          onResume={handleResumeScan}
+          onCancel={api.cancelScan}
         />
       );
     }
@@ -255,7 +198,7 @@ export function App() {
           computed={computed!}
           scannedAt={scanData.scannedAt}
           snapshots={snapshots}
-          onTabSelect={handleTabSelect}
+          onTabSelect={onTabSelect}
           onRescan={handleRescan}
           onSaveSnapshot={handleSaveSnapshot}
         />
@@ -267,15 +210,15 @@ export function App() {
           onUnfollowSelected={handleUnfollowSelected}
           onFollowSelected={handleFollowSelected}
           tabId={activeTab}
-          unfollowProgress={unfollowProgress}
-          followProgress={followProgress}
+          unfollowProgress={api.unfollowProgress}
+          followProgress={api.followProgress}
         />
       </>
     );
   };
 
   return (
-    <>
+    <ErrorBoundary>
       <Overlay
         minimized={minimized}
         onMinimize={() => setMinimized(m => !m)}
@@ -302,11 +245,18 @@ export function App() {
           </button>
         </div>
 
-        <StatusBar scanning={scanning} progress={progress} unfollowProgress={unfollowProgress} followProgress={followProgress} />
+        <StatusBar
+          scanning={api.scanning}
+          progress={api.progress}
+          unfollowProgress={api.unfollowProgress}
+          followProgress={api.followProgress}
+          batchPaused={api.batchPaused}
+          onPauseBatch={api.pauseBatch}
+          onResumeBatch={api.resumeBatch}
+          onCancelBatch={api.cancelBatch}
+        />
 
-        <div class="ifa-content">
-          {renderContent()}
-        </div>
+        <div class="ifa-content">{renderContent()}</div>
 
         <Toast toasts={toasts} onDismiss={removeToast} />
       </Overlay>
@@ -315,10 +265,11 @@ export function App() {
         <ConfirmDialog
           message={confirm.message}
           detail={confirm.detail}
+          variant={confirm.variant}
           onConfirm={confirm.onConfirm}
           onCancel={() => setConfirm(null)}
         />
       )}
-    </>
+    </ErrorBoundary>
   );
 }

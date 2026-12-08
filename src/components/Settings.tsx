@@ -1,6 +1,7 @@
+import { useState, useEffect } from 'preact/hooks';
 import type { Settings } from '../types';
 import { MIN_SETTINGS } from '../types';
-import { exportWhitelist, importJSON } from '../utils/export';
+import { exportWhitelist, importJSON, validateUsernameArray } from '../utils/export';
 
 interface Props {
   settings: Settings;
@@ -9,6 +10,7 @@ interface Props {
   onClearData: () => void;
   onImportWhitelist: (usernames: string[]) => void;
   onClearWhitelist: () => void;
+  onImportError: (message: string) => void;
 }
 
 interface SliderProps {
@@ -22,11 +24,21 @@ interface SliderProps {
 }
 
 function Slider({ label, value, min, max, step = 100, unit, onChange }: SliderProps) {
+  const [draft, setDraft] = useState(value);
+
+  // sync external changes (eg. clear-data reset)
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
   return (
     <div class="ifa-settings-row">
       <label class="ifa-settings-label">
         {label}
-        <span class="ifa-settings-value">{value}{unit}</span>
+        <span class="ifa-settings-value">
+          {draft}
+          {unit}
+        </span>
       </label>
       <input
         type="range"
@@ -34,15 +46,35 @@ function Slider({ label, value, min, max, step = 100, unit, onChange }: SliderPr
         min={min}
         max={max}
         step={step}
-        value={value}
-        onInput={e => onChange(Number((e.target as HTMLInputElement).value))}
+        value={draft}
+        onInput={e => setDraft(Number((e.target as HTMLInputElement).value))}
+        onChange={e => onChange(Number((e.target as HTMLInputElement).value))}
       />
-      <span class="ifa-settings-hint">Min: {min}{unit}</span>
+      <span class="ifa-settings-hint">
+        Min: {min}
+        {unit}
+      </span>
     </div>
   );
 }
 
-export function Settings({ settings, whitelist, onChange, onClearData, onImportWhitelist, onClearWhitelist }: Props) {
+export function Settings({
+  settings,
+  whitelist,
+  onChange,
+  onClearData,
+  onImportWhitelist,
+  onClearWhitelist,
+  onImportError,
+}: Props) {
+  const handleImportWhitelist = () => {
+    importJSON<string[]>({
+      validate: validateUsernameArray,
+      onLoad: onImportWhitelist,
+      onError: onImportError,
+    });
+  };
+
   return (
     <div class="ifa-settings">
       <section class="ifa-settings-section">
@@ -105,7 +137,9 @@ export function Settings({ settings, whitelist, onChange, onClearData, onImportW
             type="checkbox"
             class="ifa-toggle"
             checked={settings.theme === 'light'}
-            onChange={e => onChange({ theme: (e.target as HTMLInputElement).checked ? 'light' : 'dark' })}
+            onChange={e =>
+              onChange({ theme: (e.target as HTMLInputElement).checked ? 'light' : 'dark' })
+            }
           />
         </div>
       </section>
@@ -120,10 +154,7 @@ export function Settings({ settings, whitelist, onChange, onClearData, onImportW
           >
             Export whitelist
           </button>
-          <button
-            class="ifa-btn ifa-btn--ghost ifa-btn--sm"
-            onClick={() => importJSON<string[]>(onImportWhitelist)}
-          >
+          <button class="ifa-btn ifa-btn--ghost ifa-btn--sm" onClick={handleImportWhitelist}>
             Import whitelist
           </button>
           <button
@@ -138,10 +169,7 @@ export function Settings({ settings, whitelist, onChange, onClearData, onImportW
 
       <section class="ifa-settings-section">
         <h3>Data</h3>
-        <button
-          class="ifa-btn ifa-btn--danger"
-          onClick={onClearData}
-        >
+        <button class="ifa-btn ifa-btn--danger" onClick={onClearData}>
           Clear all data
         </button>
         <p class="ifa-settings-note">Removes all ifa_* entries from localStorage.</p>

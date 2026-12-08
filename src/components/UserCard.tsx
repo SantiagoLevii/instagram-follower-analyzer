@@ -21,20 +21,32 @@ export function UserCard({ user, whitelisted, selected, onToggleWhitelist, onSel
         disabled={whitelisted}
         onChange={onSelect}
       />
-      <div class="ifa-user-card__avatar" onClick={onToggleWhitelist} title={whitelisted ? 'Remove from whitelist' : 'Add to whitelist'}>
+      <a
+        class="ifa-user-card__avatar"
+        href={`https://www.instagram.com/${user.username}/`}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={`Open @${user.username} on Instagram`}
+      >
         {!imgErr ? (
           <img
             src={user.profile_pic_url}
             alt={user.username}
             width={40}
             height={40}
+            loading="lazy"
+            decoding="async"
             onError={() => setImgErr(true)}
           />
         ) : (
           <div class="ifa-avatar-fallback">{user.username[0]?.toUpperCase()}</div>
         )}
-        {whitelisted && <span class="ifa-star" title="Whitelisted">*</span>}
-      </div>
+        {whitelisted && (
+          <span class="ifa-star" title="Whitelisted">
+            *
+          </span>
+        )}
+      </a>
       <div class="ifa-user-card__info">
         <a
           class="ifa-user-card__username"
@@ -43,7 +55,11 @@ export function UserCard({ user, whitelisted, selected, onToggleWhitelist, onSel
           rel="noopener noreferrer"
         >
           @{user.username}
-          {user.is_verified && <span class="ifa-verified" title="Verified">V</span>}
+          {user.is_verified && (
+            <span class="ifa-verified" title="Verified">
+              V
+            </span>
+          )}
         </a>
         {user.full_name && <span class="ifa-user-card__fullname">{user.full_name}</span>}
       </div>

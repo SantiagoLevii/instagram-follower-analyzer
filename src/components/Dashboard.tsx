@@ -18,23 +18,42 @@ interface Props {
   onSaveSnapshot: () => void;
 }
 
-interface StatCardProps {
+type ColorKey = 'blue' | 'indigo' | 'green' | 'red' | 'orange';
+
+interface TileProps {
   label: string;
   count: number;
-  color: string;
+  color: ColorKey;
   onClick: () => void;
 }
 
-function StatCard({ label, count, color, onClick }: StatCardProps) {
+function formatCount(n: number): string {
+  return n.toLocaleString('en-US');
+}
+
+function Tile({ label, count, color, onClick }: TileProps) {
   return (
-    <button class={`ifa-stat-card ifa-stat-card--${color}`} onClick={onClick}>
-      <span class="ifa-stat-card__count">{count}</span>
-      <span class="ifa-stat-card__label">{label}</span>
+    <button
+      class={`ifa-tile ifa-tile--${color}`}
+      onClick={onClick}
+      aria-label={`${label}: ${count}`}
+    >
+      <span class="ifa-tile__count">{formatCount(count)}</span>
+      <span class="ifa-tile__label">{label}</span>
     </button>
   );
 }
 
-export function Dashboard({ followers, following, computed, scannedAt, snapshots, onTabSelect, onRescan, onSaveSnapshot }: Props) {
+export function Dashboard({
+  followers,
+  following,
+  computed,
+  scannedAt,
+  snapshots,
+  onTabSelect,
+  onRescan,
+  onSaveSnapshot,
+}: Props) {
   const lastSnapshot = snapshots[0];
   let diff: { newFollowers: number; lostFollowers: number } | null = null;
 
@@ -50,28 +69,74 @@ export function Dashboard({ followers, following, computed, scannedAt, snapshots
 
   return (
     <div class="ifa-dashboard">
-      <div class="ifa-dashboard__date">Last scan: {scanDate}</div>
+      <div class="ifa-dashboard__header">
+        <div class="ifa-dashboard__date">Last scan</div>
+        <div class="ifa-dashboard__date-value">{scanDate}</div>
+      </div>
 
       {diff && (
         <div class="ifa-dashboard__diff">
-          {diff.newFollowers > 0 && <span class="ifa-diff--positive">+{diff.newFollowers} new followers</span>}
-          {diff.lostFollowers > 0 && <span class="ifa-diff--negative">-{diff.lostFollowers} unfollowed you</span>}
-          {diff.newFollowers === 0 && diff.lostFollowers === 0 && <span>No changes since last snapshot</span>}
-          <span class="ifa-diff__since"> since last scan</span>
+          {diff.newFollowers === 0 && diff.lostFollowers === 0 ? (
+            <span class="ifa-diff__since">No changes since last snapshot</span>
+          ) : (
+            <>
+              {diff.newFollowers > 0 && (
+                <span class="ifa-diff--positive">+{diff.newFollowers} new</span>
+              )}
+              {diff.lostFollowers > 0 && (
+                <span class="ifa-diff--negative">-{diff.lostFollowers} lost</span>
+              )}
+              <span class="ifa-diff__since">since last snapshot</span>
+            </>
+          )}
         </div>
       )}
 
-      <div class="ifa-stat-grid">
-        <StatCard label="Followers" count={followers.length} color="blue" onClick={() => onTabSelect('followers')} />
-        <StatCard label="Following" count={following.length} color="purple" onClick={() => onTabSelect('following')} />
-        <StatCard label="Mutuals" count={computed.mutuals.length} color="green" onClick={() => onTabSelect('mutuals')} />
-        <StatCard label="Not Following Back" count={computed.notFollowingBack.length} color="red" onClick={() => onTabSelect('not-following-back')} />
-        <StatCard label="Not Followed Back" count={computed.notFollowedBack.length} color="orange" onClick={() => onTabSelect('not-followed-back')} />
+      <div class="ifa-tile-grid">
+        <Tile
+          label="Followers"
+          count={followers.length}
+          color="blue"
+          onClick={() => onTabSelect('followers')}
+        />
+        <Tile
+          label="Following"
+          count={following.length}
+          color="indigo"
+          onClick={() => onTabSelect('following')}
+        />
+        <Tile
+          label="Mutuals"
+          count={computed.mutuals.length}
+          color="green"
+          onClick={() => onTabSelect('mutuals')}
+        />
+        <Tile
+          label="Not following back"
+          count={computed.notFollowingBack.length}
+          color="red"
+          onClick={() => onTabSelect('not-following-back')}
+        />
       </div>
 
+      <button
+        class="ifa-secondary-row"
+        onClick={() => onTabSelect('not-followed-back')}
+        aria-label={`Not followed back: ${computed.notFollowedBack.length}`}
+      >
+        <span class="ifa-secondary-row__dot" />
+        <span class="ifa-secondary-row__label">Not followed back</span>
+        <span class="ifa-secondary-row__count">{formatCount(computed.notFollowedBack.length)}</span>
+        <span class="ifa-secondary-row__chevron" aria-hidden="true" />
+      </button>
+
       <div class="ifa-dashboard__actions">
-        <button class="ifa-btn ifa-btn--ghost" onClick={onRescan}>Re-scan</button>
-        <button class="ifa-btn ifa-btn--primary" onClick={onSaveSnapshot}>Save Snapshot</button>
+        <button class="ifa-btn ifa-btn--ghost" onClick={onRescan}>
+          Re-scan
+        </button>
+        <button class="ifa-btn ifa-btn--primary" onClick={onSaveSnapshot}>
+          Save snapshot
+        </button>
       </div>
     </div>
   );

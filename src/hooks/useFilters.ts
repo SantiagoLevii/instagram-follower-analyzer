@@ -11,16 +11,12 @@ export function useFilters(users: IGUser[]) {
     const q = search.toLowerCase();
     let result = q
       ? users.filter(
-          u =>
-            u.username.toLowerCase().includes(q) ||
-            u.full_name.toLowerCase().includes(q)
+          u => u.username.toLowerCase().includes(q) || u.full_name.toLowerCase().includes(q)
         )
       : users;
 
     result = [...result].sort((a, b) =>
-      sort === 'asc'
-        ? a.username.localeCompare(b.username)
-        : b.username.localeCompare(a.username)
+      sort === 'asc' ? a.username.localeCompare(b.username) : b.username.localeCompare(a.username)
     );
 
     return result;
