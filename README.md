@@ -2,11 +2,10 @@
 
 **See who doesn't follow you back - paste in console, done.**
 
+[![CI](https://github.com/SantiagoLevii/instagram-follower-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/SantiagoLevii/instagram-follower-analyzer/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue.svg)](tsconfig.json)
 [![Preact](https://img.shields.io/badge/Preact-10-purple.svg)](https://preactjs.com)
-
-<!-- TODO: add screenshot -->
 
 ---
 
@@ -23,13 +22,16 @@
 - See who doesn't follow you back
 - See who you don't follow back
 - Mutual followers view
-- Bulk unfollow with configurable delays and anti-ban cooldowns
+- Bulk unfollow and bulk follow with configurable delays and anti-ban cooldowns
+- Pause, resume, or stop a running bulk action at any time
+- Resume a scan from where it was cancelled - no need to start over
 - Whitelist to protect accounts from accidental unfollows
 - Snapshot history - save and compare scans over time
 - Diff view between any two snapshots
-- Export any list as CSV, TXT, or JSON
-- Dark and light mode
-- Draggable, minimizable floating panel
+- Export any list as CSV, TXT, or JSON (with RFC-compliant CSV escaping)
+- Light and dark mode (Apple HIG palette)
+- Virtualized list rendering (handles 10k+ followers without lag)
+- Draggable, minimizable floating panel with touch support
 - Runs entirely in the browser - no server, no tracking
 
 ---
@@ -63,18 +65,19 @@ Re-pasting the script toggles the panel's visibility.
 
 Cooldowns are mandatory. Sliders in Settings can only increase values above the minimums.
 
-| Action | Delay | Mandatory cooldown |
-|--------|-------|--------------------|
-| Scan requests | 800-1500ms (random) | 10s every 10 requests |
-| Unfollows | 3000ms default | 15s every 10 unfollows |
-| HTTP 429 (scan) | Exponential backoff from 60s | - |
-| HTTP 429 (unfollow) | 120s pause | - |
+| Action              | Delay                        | Mandatory cooldown     |
+| ------------------- | ---------------------------- | ---------------------- |
+| Scan requests       | 800-1500ms (random)          | 10s every 10 requests  |
+| Unfollows           | 3000ms default               | 15s every 10 unfollows |
+| HTTP 429 (scan)     | Exponential backoff from 60s | -                      |
+| HTTP 429 (unfollow) | 120s pause                   | -                      |
 
 ---
 
 ## Snapshots and Tracking
 
 Save a snapshot after each scan from the Dashboard. Later scans show:
+
 - New followers (not in snapshot, in current)
 - Lost followers (in snapshot, not in current)
 - New following / stopped following
@@ -86,6 +89,7 @@ Compare any two snapshots via the Snapshots tab.
 ## Whitelist
 
 Click the star icon on any user to whitelist them. Whitelisted users:
+
 - Are never included in "Select All"
 - Cannot be selected for bulk unfollow
 - Show a gold star badge
@@ -113,15 +117,27 @@ Progress is shown in real time. Whitelisted users are always skipped.
 
 ## Development
 
+Requires Node.js 18+ (see `.nvmrc`).
+
 ```bash
 git clone https://github.com/SantiagoLevii/instagram-follower-analyzer
 cd instagram-follower-analyzer
 npm install
-npm run build   # outputs docs/dist.js + updates docs/index.html
-npm run dev     # webpack --watch
+npm run dev        # webpack --watch
+npm run build      # typecheck + webpack + update docs/index.html
 ```
 
-Output: `docs/dist.js` - a single self-contained file.
+Quality gates:
+
+```bash
+npm run typecheck      # tsc --noEmit
+npm run lint           # eslint
+npm run format:check   # prettier --check
+npm test               # vitest run
+npm run test:coverage  # vitest with coverage
+```
+
+Output: `docs/dist.js` - a single self-contained file embedded in the landing page.
 
 ---
 
