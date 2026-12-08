@@ -1,5 +1,7 @@
 node_modules/
 dist/
-CLAUDE.md
 *.log
 .DS_Store
+coverage/
+.vscode/
+.idea/

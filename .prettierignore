@@ -1,0 +1,7 @@
+node_modules/
+docs/dist.js
+docs/index.html
+coverage/
+dist/
+*.min.js
+package-lock.json

@@ -2,21 +2,61 @@
   "name": "instagram-follower-analyzer",
   "version": "1.0.0",
   "description": "See who doesn't follow you back - paste in console, done.",
+  "license": "MIT",
+  "author": "SantiagoLevii",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SantiagoLevii/instagram-follower-analyzer"
+  },
+  "homepage": "https://santiagolevii.github.io/instagram-follower-analyzer/",
+  "bugs": {
+    "url": "https://github.com/SantiagoLevii/instagram-follower-analyzer/issues"
+  },
+  "keywords": [
+    "instagram",
+    "followers",
+    "analyzer",
+    "preact",
+    "browser"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
-    "build": "webpack --mode production && node scripts/update-index.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" \"scripts/**/*.js\" webpack.config.js",
+    "lint:fix": "npm run lint -- --fix",
+    "format": "prettier --write \"src/**/*.{ts,tsx,scss}\" \"tests/**/*.{ts,tsx}\" \"scripts/**/*.js\" webpack.config.js \"*.json\" \"*.md\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,scss}\" \"tests/**/*.{ts,tsx}\" \"scripts/**/*.js\" webpack.config.js \"*.json\" \"*.md\"",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "build": "npm run typecheck && webpack --mode production && node scripts/update-index.js",
     "dev": "webpack --mode development --watch"
   },
   "dependencies": {
+    "@tanstack/virtual-core": "^3.19.17",
     "preact": "^10.24.0"
   },
   "devDependencies": {
-    "@types/node": "^20.17.0",
+    "@eslint/js": "^10.0.1",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/preact": "^3.2.6",
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "^5.1.2",
     "css-loader": "^7.1.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "jsdom": "^31.0.1",
+    "prettier": "^3.10.2",
     "sass": "^1.80.0",
     "sass-loader": "^16.0.0",
     "style-loader": "^4.0.0",
     "ts-loader": "^9.5.0",
     "typescript": "^5.6.0",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2",
     "webpack": "^5.96.0",
     "webpack-cli": "^5.1.0"
   }
